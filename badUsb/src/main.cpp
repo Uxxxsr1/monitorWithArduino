@@ -59,7 +59,6 @@ byte temperatura[] = {
   B00000
 };
 
-
 int intSpeedVerx = 0;
 int intSpeedNiz = 0;
 
@@ -70,6 +69,77 @@ int memLoad = 0;
 int diskLoad = 0;
 int gpuLoad = 0;
 int gpuTemp = 0;
+
+// Буфер для приема данных
+String inputString = "";
+bool stringComplete = false;
+
+void updateDisplays() {
+  lcd1.clear();
+  lcd2.clear();
+  
+  // Первый дисплей - скорость и CPU
+  lcd1.setCursor(1,0);
+  lcd1.print(intSpeedVerx);
+  lcd1.setCursor(3, 0);
+  lcd1.print("MB/S");
+
+  lcd1.setCursor(1,1);
+  lcd1.print(intSpeedNiz);
+  lcd1.setCursor(3, 1);
+  lcd1.print("MB/S");
+
+  lcd1.createChar(3, strelochkaNychya);
+  lcd1.setCursor(7, 1);
+  lcd1.write(byte(3));
+  
+  lcd1.createChar(2, strelochkaVerxnay);
+  lcd1.setCursor(7, 0);
+  lcd1.write(byte(2));
+
+  lcd1.setCursor(9,0);
+  lcd1.print("CPU:");
+  lcd1.setCursor(13, 0);
+  lcd1.print(cpuLoad);
+  lcd1.setCursor(15, 0);
+  lcd1.print("%");
+
+  lcd1.setCursor(9,1);
+  lcd1.print("CPU:");
+  lcd1.setCursor(13,1);
+  lcd1.print(cpuTemp);
+  lcd1.setCursor(15,1);
+  lcd1.write(223); // Символ градуса
+
+  // Второй дисплей - память и диск
+  lcd2.setCursor(1,0);
+  lcd2.print("RAM:");
+  lcd2.setCursor(5,0);
+  lcd2.print(memLoad);
+  lcd2.setCursor(7,0);
+  lcd2.print("%");
+  
+  lcd2.setCursor(9,0);
+  lcd2.print("GPU:");
+  lcd2.setCursor(13,0);
+  lcd2.print(gpuLoad);
+  lcd2.setCursor(15,0);
+  lcd2.print("%");
+
+  lcd2.setCursor(1,1);
+  lcd2.print("DSK:");
+  lcd2.setCursor(5,1);
+  lcd2.print(diskLoad);
+  lcd2.setCursor(7,1);
+  lcd2.print("%");
+  
+  lcd2.setCursor(9,1);
+  lcd2.print("GPU:");
+  lcd2.setCursor(13,1);
+  lcd2.print(gpuTemp);
+  lcd2.setCursor(15,1);
+  lcd2.write(223); // Символ градуса
+}
 
 
 void testDisplays() {
@@ -89,6 +159,64 @@ void testDisplays() {
     }
   }
 }
+
+// Метод для приема данных от Python
+void receiveDataFromPython() {
+  while (Serial.available()) {
+    char inChar = (char)Serial.read();
+    inputString += inChar;
+    
+    if (inChar == '\n') {
+      stringComplete = true;
+    }
+  }
+
+  if (stringComplete) {
+    inputString.trim(); // Убираем лишние пробелы и символы
+    
+    // Парсим данные в формате: CPU_LOAD,CPU_TEMP,MEM_LOAD,DISK_LOAD,SPEED_UP,SPEED_DOWN,GPU_LOAD,GPU_TEMP
+    int values[8];
+    int valueIndex = 0;
+    int lastIndex = 0;
+    
+    for (int i = 0; i < inputString.length(); i++) {
+      if (inputString[i] == ',') {
+        values[valueIndex] = inputString.substring(lastIndex, i).toInt();
+        valueIndex++;
+        lastIndex = i + 1;
+      }
+    }
+    // Последнее значение
+    if (valueIndex < 8) {
+      values[valueIndex] = inputString.substring(lastIndex).toInt();
+    }
+    
+    // Обновляем переменные
+    if (valueIndex >= 7) {
+      cpuLoad = values[0];
+      cpuTemp = values[1];
+      memLoad = values[2];
+      diskLoad = values[3];
+      intSpeedVerx = values[4];
+      intSpeedNiz = values[5];
+      gpuLoad = values[6];
+      gpuTemp = values[7];
+      
+      // Обновляем дисплеи
+      updateDisplays();
+      
+      // Отправляем подтверждение обратно в Python
+      Serial.println("OK");
+    } else {
+      Serial.println("ERROR: Invalid data format");
+    }
+    
+    inputString = "";
+    stringComplete = false;
+  }
+}
+
+// Метод для обновления данных на дисплеях
 
 void setup() {
   Serial.begin(9600);
@@ -157,59 +285,12 @@ void setup() {
   }
   
   digitalWrite(LED_BUILTIN, HIGH);
-
-  // lcd2.createChar(1, polosochka);
-  // lcd2.createChar(2, polosochkaNoDrugay);
-
-  // lcd2.setCursor(2,0);
-  // lcd2.write(byte(1));
-  // lcd2.setCursor(2,1);
-  // lcd2.write(byte(1));
-  // lcd2.setCursor(13,1);
-  // lcd2.write(byte(2));
-  // lcd2.setCursor(13,0);
-  // lcd2.write(byte(2));
-
-  lcd1.setCursor(1,0);
-  lcd1.print(intSpeedVerx);
-  lcd1.setCursor(3, 0);
-  lcd1.print("MB/S");
-
-  lcd1.setCursor(1,1);
-  lcd1.print(intSpeedVerx);
-  lcd1.setCursor(3, 1);
-  lcd1.print("MB/S");
-
-  lcd1.createChar(3, strelochkaNychya);
-  lcd1.setCursor(7, 1);
-  lcd1.write(byte(3));
   
-
-  lcd1.createChar(2, strelochkaVerxnay);
-  lcd1.setCursor(7, 0);
-  lcd1.write(byte(2));
-
-  lcd1.setCursor(9,0);
-  lcd1.print("CPU:");
-  lcd1.setCursor(13, 0);
-  lcd1.print(cpuLoad);
-  lcd1.setCursor(15, 0);
-  lcd1.print("%");
-
-  lcd1.setCursor(9,1);
-  lcd1.print("CPU:");
-  lcd1.setCursor(13,1);
-  lcd1.print(cpuTemp);
-  lcd1.setCursor(15,1);
-  lcd1.write(223);
-
-  lcd2.setCursor(1,0);
-  lcd2.print(memLoad);
-  lcd2.print("%");
-  lcd2.setCursor(1,1);
-  lcd2.print(diskLoad);
-  lcd2.print("%");
-
+  // Инициализация дисплеев начальными значениями
+  updateDisplays();
 }
 
-void loop() {}
+void loop() {
+  receiveDataFromPython();
+  delay(100); // Небольшая задержка для стабильности
+}
